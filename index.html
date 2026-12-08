@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>カタン盤面生成器</title><style>
 :root{color-scheme:light dark;--bg:#f5f5f3;--fg:#202522;--panel:#fff;--border:#d8ded8;--sub:#5b645f;--accent:#245c49} @media(prefers-color-scheme:dark){:root{--bg:#141816;--fg:#e7ebe8;--panel:#202623;--border:#3d4942;--sub:#b4bdb6;--accent:#337a60}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif}main{max-width:650px;margin:auto;padding:16px}h1{font-size:22px;margin:0 0 4px}p{margin:5px 0;color:var(--sub);font-size:13px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:12px}button,select{font:inherit;border:1px solid var(--border);border-radius:9px;padding:11px;color:var(--fg);background:var(--panel);min-height:44px}button.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:bold;flex:1}button{cursor:pointer}button:active{opacity:.8}.controls{display:flex;gap:8px;margin:9px 0 0}select{flex:1;min-width:0}svg{display:block;width:100%;height:auto;max-height:75vh}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;justify-content:center;margin:6px 0}.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}.status{font-size:13px;margin:0;color:var(--sub)}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;text-align:center}.stats div{border:1px solid var(--border);border-radius:8px;padding:5px 1px}.stats strong{display:block;font-size:20px}.stats small{font-size:11px;color:var(--sub)}details{font-size:13px}summary{cursor:pointer;font-weight:bold}ul{padding-left:20px;margin:6px 0}.error{color:#d66b59}label{font-size:13px}#board text{font-family:system-ui,sans-serif}#board{touch-action:pan-y}
-</style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#245c49"><link rel="apple-touch-icon" href="./icons/icon-192.png"></head><body><main><h1>カタン盤面生成器</h1><p>新版（第6版）・3〜4人用 / 上を固定してタイルを並べる</p><div class="controls"><select id="mode" aria-label="配置モード"><option value="balanced">均衡ランダム</option><option value="official">協会通常方式（A〜R・資源分散）</option><option value="standard">協会選択方式（6・8禁止・資源分散）</option><option value="free">完全ランダム</option></select><button class="primary" id="generate">盤面を生成</button></div><div class="controls"><label for="portMode" style="align-self:center;white-space:nowrap">港配置</label><select id="portMode"><option value="fixed">新版・基本配置（固定）</option><option value="shuffle">新版・海フレームシャッフル</option><option value="custom">実物の港を登録</option></select></div><section class="panel" style="padding:6px"><svg id="board" viewBox="-280 -260 560 520" role="img" aria-label="カタンの盤面"></svg><div class="legend" id="legend"></div><p id="status" class="status" style="text-align:center" aria-live="polite"></p><p id="frameOrder" style="text-align:center"></p></section><section class="panel"><strong>資源ごとの産出力</strong><p>数字チップの点数合計（高いほど出やすい）</p><div class="stats" id="stats"></div><p id="quality"></p><p id="evaluation"></p></section><section class="panel"><details id="portSettings"><summary>港のカスタム設定（実物の海枠）</summary><p id="portStatus"></p><p>実物の上方向を決め、図の番号に対応する港を選択してください。9か所の港を登録すると、港配置「実物の港を登録」でその位置・種類を固定できます。</p><svg id="portMap" viewBox="-260 -230 520 460" aria-label="海岸の30辺の番号"></svg><div id="portInputs"></div><div class="controls"><button id="savePorts" class="primary" type="button">実物の港を保存</button><button id="resetPorts" type="button">新版の基本配置に戻す</button></div><p id="portError" role="alert"></p></details></section><section class="panel"><details><summary>配置条件と使い方</summary><ul><li>均衡：6・8隣接、同一資源3枚以上の連結、同一資源・同一数字の隣接を禁止。各資源に5・6・8・9のいずれかを最低1枚配置。11点以上の高産出交点が3象限以上にあり、非隣接4か所を確保。</li><li>均衡モードでは2:1港の両端について対応資源の点数合計が5以上になる配置を禁止。</li><li>最大16候補から同じ資源が隣接する辺の数が最小の候補を優先。その中で資源の平均産出力、低産出交点の密集、初期配置8か所の模擬選択、資源・数字の多様性、発展先のスコア上位4候補からランダム採用。同一資源2枚の隣接は完全禁止ではない。</li><li>協会通常方式（資源分散あり）：土地の候補から同一資源の隣接が最少のものを優先し、数字は協会のA〜R順で角から反時計回りに配置。砂漠は飛ばす。地形の選別は独自の追加調整。</li><li>協会選択方式（資源分散あり）：土地と数字をランダムにし、6・8の隣接を禁止。最大16候補から同一資源の隣接が最少のものをランダムに採用。均衡モードのその他の制約は適用しない。</li><li>完全ランダム：土地・数字の個数のみ維持し、追加条件なし。</li><li>新版では港を印刷した海フレーム6枚が基本。基本配置は製品写真を参照した固定配置、シャッフルは6枚を単位として並べ替える。港だけを個別にシャッフルしない。協会通常方式で公式の可変配置を再現する場合は海フレームシャッフルを選ぶ。A〜Fは本アプリ独自の海枠識別記号（製品の接続番号とは異なる）。国内新版の実物との一致は未検証。必要ならカスタム設定で補正。</li><li>産出点は6/8=5、5/9=4、4/10=3、3/11=2、2/12=1。模擬初期配置は4人・蛇順・距離ルールの簡易モデルで、勝率や実戦戦略を保証しない。</li></ul></details></section></main><script>
+</style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#245c49"><link rel="apple-touch-icon" href="./icons/icon-192.png"></head><body><main><h1>カタン盤面生成器</h1><p>新版（第6版）・3〜4人用 / 上を固定してタイルを並べる</p><div class="controls"><select id="mode" aria-label="配置モード"><option value="good">良配置ランダム（推奨）</option><option value="balanced">均衡ランダム</option><option value="official">協会通常方式（A〜R・資源分散）</option><option value="standard">協会選択方式（6・8禁止・資源分散）</option><option value="free">完全ランダム</option></select><button class="primary" id="generate">盤面を生成</button></div><div class="controls"><label for="portMode" style="align-self:center;white-space:nowrap">港配置</label><select id="portMode"><option value="fixed">新版・基本配置（固定）</option><option value="shuffle">新版・海フレームシャッフル</option><option value="custom">実物の港を登録</option></select></div><section class="panel" style="padding:6px"><svg id="board" viewBox="-280 -260 560 520" role="img" aria-label="カタンの盤面"></svg><div class="legend" id="legend"></div><p id="status" class="status" style="text-align:center" aria-live="polite"></p><p id="frameOrder" style="text-align:center"></p></section><section class="panel"><strong>資源ごとの産出力</strong><p>数字チップの点数合計（高いほど出やすい）</p><div class="stats" id="stats"></div><p id="quality"></p><p id="evaluation"></p><p id="character"></p><p id="strategy"></p><p id="historyStatus"></p></section><section class="panel"><details id="portSettings"><summary>港のカスタム設定（実物の海枠）</summary><p id="portStatus"></p><p>実物の上方向を決め、図の番号に対応する港を選択してください。9か所の港を登録すると、港配置「実物の港を登録」でその位置・種類を固定できます。</p><svg id="portMap" viewBox="-260 -230 520 460" aria-label="海岸の30辺の番号"></svg><div id="portInputs"></div><div class="controls"><button id="savePorts" class="primary" type="button">実物の港を保存</button><button id="resetPorts" type="button">新版の基本配置に戻す</button></div><p id="portError" role="alert"></p></details></section><section class="panel"><details><summary>配置条件と使い方</summary><ul><li>良配置：均衡の基本的な地形・数字制約を維持し、各資源の産出点をタイル枚数比例の基準値±30%以内にする。2:1港の対応資源の産出点は6以下。初期配置の最低産出16点、最大点差10点、最少資源3種類、発展先1か所を3試行すべてで確保。</li><li>良配置は同一資源の隣接を減点するが最少を強制しない。建設資源の組み合わせ、発展先、港へのアクセスを評価し、上位候補から確率的に選択。直近15盤面の資源産出傾向・隣接数・砂漠位置などの類似を弱く減点する（端末内保存）。盤面の特色は目安であり勝率を保証しない。</li><li>均衡：6・8隣接、同一資源3枚以上の連結、同一資源・同一数字の隣接を禁止。各資源に5・6・8・9のいずれかを最低1枚配置。11点以上の高産出交点が3象限以上にあり、非隣接4か所を確保。</li><li>均衡モードでは2:1港の両端について対応資源の点数合計が5以上になる配置を禁止。</li><li>最大16候補から同じ資源が隣接する辺の数が最小の候補を優先。その中で資源の平均産出力、低産出交点の密集、初期配置8か所の模擬選択、資源・数字の多様性、発展先のスコア上位4候補からランダム採用。同一資源2枚の隣接は完全禁止ではない。</li><li>協会通常方式（資源分散あり）：土地の候補から同一資源の隣接が最少のものを優先し、数字は協会のA〜R順で角から反時計回りに配置。砂漠は飛ばす。地形の選別は独自の追加調整。</li><li>協会選択方式（資源分散あり）：土地と数字をランダムにし、6・8の隣接を禁止。最大16候補から同一資源の隣接が最少のものをランダムに採用。均衡モードのその他の制約は適用しない。</li><li>完全ランダム：土地・数字の個数のみ維持し、追加条件なし。</li><li>新版では港を印刷した海フレーム6枚が基本。基本配置は製品写真を参照した固定配置、シャッフルは6枚を単位として並べ替える。港だけを個別にシャッフルしない。協会通常方式で公式の可変配置を再現する場合は海フレームシャッフルを選ぶ。A〜Fは本アプリ独自の海枠識別記号（製品の接続番号とは異なる）。国内新版の実物との一致は未検証。必要ならカスタム設定で補正。</li><li>産出点は6/8=5、5/9=4、4/10=3、3/11=2、2/12=1。模擬初期配置は4人・蛇順・距離ルールの簡易モデルで、勝率や実戦戦略を保証しない。</li></ul></details></section></main><script>
 'use strict';
 const R=49, SQ=Math.sqrt(3), NS='http://www.w3.org/2000/svg';
 const res=[{k:'wood',name:'木材',short:'木',color:'#387c50',n:4},{k:'brick',name:'レンガ',short:'煉',color:'#ba694d',n:3},{k:'sheep',name:'羊毛',short:'羊',color:'#a0c968',n:4},{k:'wheat',name:'小麦',short:'麦',color:'#e2bf55',n:4},{k:'ore',name:'鉱石',short:'鉱',color:'#858e9c',n:3},{k:'desert',name:'砂漠',short:'砂',color:'#d6b98b',n:1}];
@@ -51,26 +51,31 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
     const e=perimeter[p.edge];
     return Math.max(...[e.a,e.b].map(v=>v.tiles.reduce((s,i)=>s+(t[i]===p.type?pip(n[i]):0),0)));
   }
-  function portOK(t,n,layout){return layout.every(p=>portStrength(t,n,p)<=4);}
+  function portOK(t,n,layout,limit=4){return layout.every(p=>portStrength(t,n,p)<=limit);}
   function choosePorts(t,n,mode,fixed,portMode){
+    const allowed=layout=>mode==='balanced'?portOK(t,n,layout):mode==='good'?portOK(t,n,layout,6):true;
     if(portMode==='custom'){
-      return fixed&& (mode!=='balanced'||portOK(t,n,fixed))?{layout:fixed.map(p=>({...p})),frameOrder:null}:null;
+      return fixed&& allowed(fixed)?{layout:fixed.map(p=>({...p})),frameOrder:null}:null;
     }
     if(portMode==='fixed'){
-      return mode!=='balanced'||portOK(t,n,defaultLayout)?{layout:defaultLayout.map(p=>({...p})),frameOrder:frames.map(f=>f.id)}:null;
+      return allowed(defaultLayout)?{layout:defaultLayout.map(p=>({...p})),frameOrder:frames.map(f=>f.id)}:null;
     }
-    for(let j=0;j<(mode==='balanced'?24:1);j++){
+    for(let j=0;j<(mode==='balanced'||mode==='good'?24:1);j++){
       const order=shuffle(frames),layout=frameLayout(order);
-      if(validLayout(layout)&&(mode!=='balanced'||portOK(t,n,layout)))return {layout,frameOrder:order.map(f=>f.id)};
+      if(validLayout(layout)&&allowed(layout))return {layout,frameOrder:order.map(f=>f.id)};
     }
     return null;
   }
   function profile(t,n,tiles){
     return {pips:tiles.reduce((s,i)=>s+pip(n[i]),0),resources:new Set(tiles.filter(i=>n[i]).map(i=>t[i])).size,numbers:new Set(tiles.map(i=>n[i]).filter(Boolean)).size};
   }
-  function simulateDraft(t,n){
+  function simulateDraft(t,n,layout=null,trial=0){
     const vertices=allVertices.map(v=>({...v,...profile(t,n,v.tiles)}));
     let occupied=[], players=[[],[],[],[]];
+    const special=layout?['roads','city','cards','ports']:null;
+    const rates=(tiles)=>Object.fromEntries(resources.map(k=>[k,tiles.reduce((s,i)=>s+(t[i]===k?pip(n[i]):0),0)]));
+    const access=(pair,r)=>layout?Math.max(0,...layout.map(p=>{const e=perimeter[p.edge];const direct=pair.some(v=>v.k===e.a.k||v.k===e.b.k);const near=pair.some(v=>v.near.has(e.a.k)||v.near.has(e.b.k));return (direct?1:near?0.35:0)*(p.type==='any'?Math.max(...Object.values(r))*2/3:r[p.type]);})):0;
+    function strategyValues(pair){const r=rates(pair.flatMap(v=>v.tiles));return {roads:Math.min(r.wood,r.brick),settlements:Math.min(r.wood,r.brick,r.sheep,r.wheat),city:Math.min(r.ore/3,r.wheat/2),cards:Math.min(r.ore,r.wheat,r.sheep),ports:access(pair,r),balanced:Math.min(...Object.values(r))};}
     const legal=v=>occupied.every(w=>v.k!==w.k&&!v.near.has(w.k));
     for(const player of [0,1,2,3,3,2,1,0]){
       const first=players[player][0];
@@ -78,7 +83,9 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
       for(const v of vertices){
         if(!legal(v))continue;
         const p=profile(t,n,first?[...first.tiles,...v.tiles]:v.tiles);
-        const value=p.pips+0.8*p.resources+0.35*p.numbers+Math.random()*2;
+        const pair=first?[first,v]:[v];
+        const bonus=special?1.2*strategyValues(pair)[special[(player+trial)%4]]:0;
+        const value=p.pips+0.8*p.resources+0.35*p.numbers+bonus+Math.random()*2;
         if(value>bestValue){bestValue=value;best=v;}
       }
       if(!best)return null;
@@ -95,29 +102,71 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
           if(legal(w)&&w.tiles.reduce((s,i)=>s+pip(n[i]),0)>=5)expansion.add(dest);
         }
       }
-      return {...p,expansion:expansion.size};
+      return {...p,expansion:expansion.size,strategies:special?strategyValues(pair):null};
     });
     const min=k=>Math.min(...results.map(p=>p[k]));
     const max=k=>Math.max(...results.map(p=>p[k]));
-    return {minPips:min('pips'),gap:max('pips')-min('pips'),minResources:min('resources'),minNumbers:min('numbers'),minExpansion:min('expansion'),placements:players.map(pair=>pair.map(v=>v.k))};
+    return {minPips:min('pips'),gap:max('pips')-min('pips'),minResources:min('resources'),minNumbers:min('numbers'),minExpansion:min('expansion'),placements:players.map(pair=>pair.map(v=>v.k)),strategyProfiles:special?results.map(p=>p.strategies):null};
   }
   // Count undirected edges joining two producing tiles of the same resource.
   function sameResourcePairs(t){
     return t.reduce((sum,k,i)=>sum+(k==='desert'?0:adj[i].filter(j=>j>i&&t[j]===k).length),0);
   }
-  function evaluate(t,n,m,layout){
+  function evaluate(t,n,m,layout,good=false){
     const avg=58/18;
     const resourceDeviation=resources.reduce((s,k)=>s+Math.abs(m.totals[k]/res.find(r=>r.k===k).n-avg),0)/5;
     const inland=allVertices.filter(v=>v.tiles.length===3);
     const weak=inland.filter(v=>v.tiles.reduce((s,i)=>s+pip(n[i]),0)<=5);
     const weakSet=new Set(weak.map(v=>v.k));
     const weakPairs=weak.reduce((s,v)=>s+[...v.near].filter(k=>weakSet.has(k)).length,0)/2;
-    const drafts=Array.from({length:3},()=>simulateDraft(t,n));
+    const drafts=Array.from({length:3},(_,i)=>simulateDraft(t,n,good?layout:null,i));
     if(drafts.some(d=>!d))return null;
     const mean=k=>drafts.reduce((s,d)=>s+d[k],0)/drafts.length;
     const portMax=Math.max(...layout.map(p=>portStrength(t,n,p)));
     const score=100-12*resourceDeviation-1.5*weak.length-2*weakPairs+2*(m.quadrants-3)+1.8*mean('minPips')-1.5*mean('gap')+2*mean('minResources')+mean('minNumbers')+1.2*Math.min(5,mean('minExpansion'))-0.8*portMax;
     return {score,sameResourcePairs:sameResourcePairs(t),resourceDeviation,weak:weak.length,weakPairs,portMax,drafts,minPips:Math.min(...drafts.map(d=>d.minPips)),gap:Math.max(...drafts.map(d=>d.gap)),minResources:Math.min(...drafts.map(d=>d.minResources)),minNumbers:Math.min(...drafts.map(d=>d.minNumbers)),minExpansion:Math.min(...drafts.map(d=>d.minExpansion))};
+  }
+  function resourceRatios(m){return resources.map(k=>m.totals[k]/(58*res.find(r=>r.k===k).n/18));}
+  function describe(m,e,t){
+    const ratios=resourceRatios(m), hi=Math.max(...ratios),lo=Math.min(...ratios);
+    const high=resources[ratios.indexOf(hi)],low=resources[ratios.indexOf(lo)];
+    const labels=[];
+    if((ratios[0]+ratios[1])/2>=1.1)labels.push('街道・開拓寄り');
+    if((ratios[3]+ratios[4])/2>=1.1)labels.push('都市・発展カード寄り');
+    if(e.portMax>=5)labels.push('港交易に注目');
+    if(lo<=0.85)labels.push('希少資源あり');
+    if(!labels.length)labels.push(hi-lo<=0.25?'均等型':'複合型');
+    return {labels,high,low,ratios,pairs:e.sameResourcePairs,port:e.portMax,desert:Math.max(Math.abs(cells[t.indexOf('desert')].q),Math.abs(cells[t.indexOf('desert')].r),Math.abs(cells[t.indexOf('desert')].q+cells[t.indexOf('desert')].r))};
+  }
+  function goodQuality(b){
+    const e=b.evaluation,ratios=resourceRatios(b.m);
+    const groups=e.drafts.flatMap(d=>d.strategyProfiles);
+    const criteria={roads:3,settlements:2,city:1.3,cards:2,ports:3,balanced:1};
+    const strategies=Object.keys(criteria).map(k=>({key:k,viable:groups.filter(p=>p[k]>=criteria[k]).length}));
+    const coverage=strategies.filter(s=>s.viable>=2).length;
+    const lowSupply=ratios.reduce((s,r)=>s+Math.max(0,0.85-r)+Math.max(0,r-1.2),0);
+    // Only penalize extreme imbalances. Keep same-resource edges a soft cost.
+    const quality=100-8*lowSupply-1.8*e.sameResourcePairs-2*e.weak-2*e.weakPairs
+      +1.5*(e.minPips-16)-1.3*e.gap+1.8*e.minResources+0.6*e.minNumbers
+      +1.2*Math.min(e.minExpansion,5)+2*coverage-0.8*Math.max(0,e.portMax-5);
+    return {quality,strategies,coverage,character:describe(b.m,e,b.t)};
+  }
+  function validHistory(h){return Array.isArray(h)?h.filter(x=>x&&Array.isArray(x.ratios)&&x.ratios.length===5&&x.ratios.every(Number.isFinite)&&['pairs','port','desert'].every(k=>Number.isFinite(x[k]))).slice(-15):[];}
+  function novelty(c,history){
+    if(!history.length)return 1;
+    const d=h=>c.ratios.reduce((s,r,i)=>s+Math.abs(r-h.ratios[i]),0)/5
+      +0.045*Math.abs(c.pairs-h.pairs)+0.025*Math.abs(c.port-h.port)+0.07*Math.abs(c.desert-h.desert);
+    return Math.min(1,Math.min(...history.map(d))/0.30);
+  }
+  function selectGood(candidates,history){
+    if(!candidates.length)return null;
+    candidates.sort((a,b)=>b.evaluation.good.quality-a.evaluation.good.quality);
+    const top=candidates[0].evaluation.good.quality;
+    const pool=candidates.filter(b=>b.evaluation.good.quality>=top-8);
+    const weights=pool.map(b=>Math.exp((b.evaluation.good.quality-top)/5)*(0.5+0.5*novelty(b.evaluation.good.character,history)));
+    let draw=Math.random()*weights.reduce((a,b)=>a+b,0),idx=weights.length-1;
+    for(let i=0;i<weights.length;i++){draw-=weights[i];if(draw<=0){idx=i;break;}}
+    const b=pool[idx];b.evaluation.candidates=candidates.length;b.evaluation.preferredCandidates=pool.length;return b;
   }
   const officialNumbers=[5,2,6,3,8,10,9,12,11,4,8,10,9,4,5,6,3,11];
   const distance=c=>Math.max(Math.abs(c.q),Math.abs(c.r),Math.abs(c.q+c.r));
@@ -137,29 +186,37 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
     for(const i of officialOrder(corner))if(t[i]!=='desert')n[i]=officialNumbers[j++];
     return n;
   }
-  function generate(mode,fixed=null,portMode=fixed?'custom':'fixed'){
+  function generate(mode,fixed=null,portMode=fixed?'custom':'fixed',history=[]){
     if(!['fixed','shuffle','custom'].includes(portMode)||(portMode==='custom'&&!validLayout(fixed)))return null;
-    const candidates=[], maxTries=30000,target=16;
-    if(!['balanced','official','standard','free'].includes(mode))return null;
+    const candidates=[], maxTries=mode==='good'?45000:30000,target=mode==='good'?24:16;
+    const constrained=mode==='balanced'||mode==='good';
+    if(!['good','balanced','official','standard','free'].includes(mode))return null;
     for(let tries=1;tries<=maxTries;tries++){
       const t=shuffle(terrain);
-      if(mode==='balanced'&&!terrainOK(t))continue;
+      if(constrained&&!terrainOK(t))continue;
       const list=shuffle(numbers);let j=0;
       const n=mode==='official'?officialTokens(t,corners[Math.floor(Math.random()*corners.length)]):t.map(k=>k==='desert'?0:list[j++]);
-      if((mode==='balanced'||mode==='standard')&&!redOK(n))continue;
-      if(mode==='balanced'&&!sameResourceNumberOK(t,n))continue;
+      if((constrained||mode==='standard')&&!redOK(n))continue;
+      if(constrained&&!sameResourceNumberOK(t,n))continue;
       const m=metrics(t,n);
-      if(mode==='balanced'&&(!m.resources||m.quadrants<3||!m.four))continue;
+      if(constrained&&(!m.resources||m.quadrants<3||!m.four))continue;
+      if(mode==='good'&&resourceRatios(m).some(r=>r<0.7||r>1.3))continue;
       const portResult=choosePorts(t,n,mode,fixed,portMode);
       if(!portResult)continue;
       const {layout,frameOrder}=portResult;
-      const evaluation=evaluate(t,n,m,layout);
+      const evaluation=evaluate(t,n,m,layout,mode==='good');
       if(!evaluation)continue;
       const board={t,n,m,layout,ports:layout.map(p=>p.type),mode,evaluation,frameOrder,portMode};
       if(mode==='free')return board;
+      if(mode==='good'){
+        if(evaluation.minPips<16||evaluation.gap>10||evaluation.minResources<3||evaluation.minExpansion<1)continue;
+        evaluation.good=goodQuality(board);
+        if(evaluation.good.coverage<3)continue;
+      }
       candidates.push(board);
       if(candidates.length>=target)break;
     }
+    if(mode==='good')return selectGood(candidates,validHistory(history));
     if(!candidates.length)return null;
     // Prioritize spatial resource diversity before the existing quality score.
     // No additional hard constraint: if zero pairs are unavailable, use the best
@@ -173,7 +230,7 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
     board.evaluation.preferredCandidates=preferred.length;
     return board;
   }
-  return {generate,validLayout,defaultLayout,portTypes,portStrength,portOK,sameResourceNumberOK,sameResourcePairs,officialTokens,officialOrder,corners,frames,frameLayout};
+  return {generate,validLayout,defaultLayout,portTypes,portStrength,portOK,sameResourceNumberOK,sameResourcePairs,officialTokens,officialOrder,corners,frames,frameLayout,validHistory,resourceRatios};
 }
 const engine=createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,numbers,shuffle,pip,red,terrainOK,redOK,independent,metrics);
 function el(tag,attrs={},txt){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt!==undefined)e.textContent=txt;return e}
@@ -188,8 +245,12 @@ if(b.frameOrder){
 }
 const frameLabel=f=>f.ports.map(([,k])=>k==='any'?'3:1':lookup[k].name+'2:1').join('＋');
 document.querySelector('#frameOrder').textContent=b.frameOrder?'上側フレームから時計回り：'+b.frameOrder.map(id=>frameLabel(engine.frames.find(f=>f.id===id))).join(' → '):'実物の登録港を使用';
-const names={balanced:'均衡ランダム',official:'協会通常方式＋資源分散',standard:'協会選択方式＋資源分散',free:'完全ランダム'};document.querySelector('#status').textContent=names[b.mode]+' / '+(redOK(b.n)?'6・8隣接なし':'6・8隣接あり');document.querySelector('#stats').innerHTML=res.slice(0,5).map(r=>`<div><small>${r.name}</small><strong>${b.m.totals[r.k]}</strong><small>${(b.m.totals[r.k]/r.n).toFixed(1)}/枚</small></div>`).join('');document.querySelector('#quality').textContent=`高産出交点（11点以上）：${b.m.high}か所 / ${b.m.quadrants}象限 / 非隣接4か所：${b.m.four?'確保可能':'未確保'}`;const e=b.evaluation;document.querySelector('#quality').textContent+=' / 同一資源の隣接：'+e.sameResourcePairs+'辺';document.querySelector('#evaluation').textContent=`模擬初期配置（4人・3試行）：最低産出 ${e.minPips}点 / 最大点差 ${e.gap}点 / 最少資源 ${e.minResources}種 / 最少数字 ${e.minNumbers}種 / 最少発展先 ${e.minExpansion}か所。${b.mode!=='free'?' 候補 '+e.candidates+'件を比較（同一資源の隣接が最少：'+e.preferredCandidates+'件）。':''}`;}
+const names={good:'良配置ランダム',balanced:'均衡ランダム',official:'協会通常方式＋資源分散',standard:'協会選択方式＋資源分散',free:'完全ランダム'};document.querySelector('#status').textContent=names[b.mode]+' / '+(redOK(b.n)?'6・8隣接なし':'6・8隣接あり');document.querySelector('#stats').innerHTML=res.slice(0,5).map(r=>`<div><small>${r.name}</small><strong>${b.m.totals[r.k]}</strong><small>${(b.m.totals[r.k]/r.n).toFixed(1)}/枚</small></div>`).join('');document.querySelector('#quality').textContent=`高産出交点（11点以上）：${b.m.high}か所 / ${b.m.quadrants}象限 / 非隣接4か所：${b.m.four?'確保可能':'未確保'}`;const e=b.evaluation;document.querySelector('#quality').textContent+=' / 同一資源の隣接：'+e.sameResourcePairs+'辺';document.querySelector('#evaluation').textContent=`模擬初期配置（4人・3試行）：最低産出 ${e.minPips}点 / 最大点差 ${e.gap}点 / 最少資源 ${e.minResources}種 / 最少数字 ${e.minNumbers}種 / 最少発展先 ${e.minExpansion}か所。${b.mode!=='free'&&b.mode!=='good'?' 候補 '+e.candidates+'件を比較（同一資源の隣接が最少：'+e.preferredCandidates+'件）。':b.mode==='good'?' 候補 '+e.candidates+'件中、良質な '+e.preferredCandidates+'件から抽選。':''}`;
+const g=e.good;document.querySelector('#character').textContent=g?'盤面の特色：'+g.character.labels.join(' / ')+'（相対的に多い：'+lookup[g.character.high].name+'、少ない：'+lookup[g.character.low].name+'）':'';
+const strategyNames={roads:'街道',settlements:'開拓地',city:'都市',cards:'発展カード',ports:'港交易',balanced:'全資源'};
+document.querySelector('#strategy').textContent=g?'初期配置の戦略適性（12人分の模擬結果）：'+g.strategies.map(s=>strategyNames[s.key]+' '+s.viable+'/12').join(' / '):'';}
 document.querySelector('#legend').innerHTML=res.map(r=>`<span><i class="swatch" style="background:${r.color}"></i>${r.name}</span>`).join('');
+const historyKey='catan-generator-good-history-v1';let history=[];try{history=engine.validHistory(JSON.parse(localStorage.getItem(historyKey)));}catch(_){}
 const portKey='catan-generator-fixed-ports-v2';
 let fixed=null;
 try{const saved=JSON.parse(localStorage.getItem(portKey));if(engine.validLayout(saved))fixed=saved;}catch(_){}
@@ -218,6 +279,6 @@ document.querySelector('#savePorts').addEventListener('click',()=>{
   renderPortSettings();refresh();
 });
 document.querySelector('#resetPorts').addEventListener('click',()=>{fixed=null;try{localStorage.removeItem(portKey);}catch(_){}document.querySelector('#portMode').value='fixed';document.querySelector('#portError').textContent='新版の基本配置に戻しました。';renderPortSettings();refresh();});
-function refresh(){const mode=document.querySelector('#mode').value;const portMode=document.querySelector('#portMode').value;if(portMode==='custom'&&!fixed){document.querySelector('#portSettings').open=true;document.querySelector('#portError').textContent='実物の港を先に登録してください。';return;}const b=engine.generate(mode,fixed,portMode);if(b)draw(b);else document.querySelector('#status').textContent='条件を満たす盤面が見つかりませんでした。再生成してください（前の盤面を保持）。'}
+function refresh(){const mode=document.querySelector('#mode').value;const portMode=document.querySelector('#portMode').value;if(portMode==='custom'&&!fixed){document.querySelector('#portSettings').open=true;document.querySelector('#portError').textContent='実物の港を先に登録してください。';return;}const b=engine.generate(mode,fixed,portMode,history);if(b){draw(b);if(mode==='good'){history=engine.validHistory([...history,b.evaluation.good.character]);try{localStorage.setItem(historyKey,JSON.stringify(history));}catch(_){}document.querySelector('#historyStatus').textContent='直近'+history.length+'盤面の傾向を端末内で記録（最大15件）。';}else document.querySelector('#historyStatus').textContent='';}else document.querySelector('#status').textContent='条件を満たす盤面が見つかりませんでした。再生成してください（前の盤面を保持）。'}
 document.querySelector('#generate').addEventListener('click',refresh);document.querySelector('#mode').addEventListener('change',refresh);document.querySelector('#portMode').addEventListener('change',refresh);renderPortSettings();refresh();
 </script><script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) { navigator.serviceWorker.register("./sw.js").catch(console.error); }</script></body></html>
