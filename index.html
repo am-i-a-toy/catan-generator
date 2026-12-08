@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>カタン盤面生成器</title><style>
 :root{color-scheme:light dark;--bg:#f5f5f3;--fg:#202522;--panel:#fff;--border:#d8ded8;--sub:#5b645f;--accent:#245c49} @media(prefers-color-scheme:dark){:root{--bg:#141816;--fg:#e7ebe8;--panel:#202623;--border:#3d4942;--sub:#b4bdb6;--accent:#337a60}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif}main{max-width:650px;margin:auto;padding:16px}h1{font-size:22px;margin:0 0 4px}p{margin:5px 0;color:var(--sub);font-size:13px}.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:12px}button,select{font:inherit;border:1px solid var(--border);border-radius:9px;padding:11px;color:var(--fg);background:var(--panel);min-height:44px}button.primary{background:var(--accent);color:#fff;border-color:transparent;font-weight:bold;flex:1}button{cursor:pointer}button:active{opacity:.8}.controls{display:flex;gap:8px;margin:9px 0 0}select{flex:1;min-width:0}svg{display:block;width:100%;height:auto;max-height:75vh}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;justify-content:center;margin:6px 0}.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}.status{font-size:13px;margin:0;color:var(--sub)}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px;text-align:center}.stats div{border:1px solid var(--border);border-radius:8px;padding:5px 1px}.stats strong{display:block;font-size:20px}.stats small{font-size:11px;color:var(--sub)}details{font-size:13px}summary{cursor:pointer;font-weight:bold}ul{padding-left:20px;margin:6px 0}.error{color:#d66b59}label{font-size:13px}#board text{font-family:system-ui,sans-serif}#board{touch-action:pan-y}
-</style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#245c49"><link rel="apple-touch-icon" href="./icons/icon-192.png"></head><body><main><h1>カタン盤面生成器</h1><p>通常版・3〜4人用 / 上を固定してタイルを並べる</p><div class="controls"><select id="mode" aria-label="配置モード"><option value="balanced">均衡ランダム</option><option value="official">協会通常方式（A〜R）</option><option value="standard">協会選択方式（6・8隣接禁止）</option><option value="free">完全ランダム</option></select><button class="primary" id="generate">盤面を生成</button></div><section class="panel" style="padding:6px"><svg id="board" viewBox="-280 -260 560 520" role="img" aria-label="カタンの盤面"></svg><div class="legend" id="legend"></div><p id="status" class="status" style="text-align:center" aria-live="polite"></p></section><section class="panel"><strong>資源ごとの産出力</strong><p>数字チップの点数合計（高いほど出やすい）</p><div class="stats" id="stats"></div><p id="quality"></p><p id="evaluation"></p></section><section class="panel"><details id="portSettings"><summary>港の設定（実物の海枠）</summary><p id="portStatus"></p><p>実物の上方向を決め、図の番号に対応する港を選択してください。9か所の港を登録すると、その位置・種類を全モードで固定します。</p><svg id="portMap" viewBox="-260 -230 520 460" aria-label="海岸の30辺の番号"></svg><div id="portInputs"></div><div class="controls"><button id="savePorts" class="primary" type="button">実物の港を保存</button><button id="resetPorts" type="button">仮配置に戻す</button></div><p id="portError" role="alert"></p></details></section><section class="panel"><details><summary>配置条件と使い方</summary><ul><li>均衡：6・8隣接、同一資源3枚以上の連結、同一資源・同一数字の隣接を禁止。各資源に5・6・8・9のいずれかを最低1枚配置。11点以上の高産出交点が3象限以上にあり、非隣接4か所を確保。</li><li>均衡モードでは2:1港の両端について対応資源の点数合計が5以上になる配置を禁止。</li><li>最大16候補のうち、資源の平均産出力、低産出交点の密集、初期配置8か所の模擬選択、資源・数字の多様性、発展先を比較し、上位4候補からランダム採用。</li><li>協会通常方式：土地をランダムにし、A〜Rを角から反時計回りに配置。砂漠は飛ばす。</li><li>協会選択方式：土地と数字をランダムにし、6・8の隣接を禁止。</li><li>完全ランダム：土地・数字の個数のみ維持し、追加条件なし。</li><li>港は実物の海枠を登録すると固定。未登録時は仮配置（公式モードは固定、その他は種類をシャッフル）。実物との一致は未登録時には保証しない。</li><li>産出点は6/8=5、5/9=4、4/10=3、3/11=2、2/12=1。模擬初期配置は4人・蛇順・距離ルールの簡易モデルで、勝率や実戦戦略を保証しない。</li></ul></details></section></main><script>
+</style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#245c49"><link rel="apple-touch-icon" href="./icons/icon-192.png"></head><body><main><h1>カタン盤面生成器</h1><p>新版（第6版）・3〜4人用 / 上を固定してタイルを並べる</p><div class="controls"><select id="mode" aria-label="配置モード"><option value="balanced">均衡ランダム</option><option value="official">協会通常方式（A〜R）</option><option value="standard">協会選択方式（6・8隣接禁止）</option><option value="free">完全ランダム</option></select><button class="primary" id="generate">盤面を生成</button></div><div class="controls"><label for="portMode" style="align-self:center;white-space:nowrap">港配置</label><select id="portMode"><option value="fixed">新版・基本配置（固定）</option><option value="shuffle">新版・海フレームシャッフル</option><option value="custom">実物の港を登録</option></select></div><section class="panel" style="padding:6px"><svg id="board" viewBox="-280 -260 560 520" role="img" aria-label="カタンの盤面"></svg><div class="legend" id="legend"></div><p id="status" class="status" style="text-align:center" aria-live="polite"></p><p id="frameOrder" style="text-align:center"></p></section><section class="panel"><strong>資源ごとの産出力</strong><p>数字チップの点数合計（高いほど出やすい）</p><div class="stats" id="stats"></div><p id="quality"></p><p id="evaluation"></p></section><section class="panel"><details id="portSettings"><summary>港のカスタム設定（実物の海枠）</summary><p id="portStatus"></p><p>実物の上方向を決め、図の番号に対応する港を選択してください。9か所の港を登録すると、港配置「実物の港を登録」でその位置・種類を固定できます。</p><svg id="portMap" viewBox="-260 -230 520 460" aria-label="海岸の30辺の番号"></svg><div id="portInputs"></div><div class="controls"><button id="savePorts" class="primary" type="button">実物の港を保存</button><button id="resetPorts" type="button">新版の基本配置に戻す</button></div><p id="portError" role="alert"></p></details></section><section class="panel"><details><summary>配置条件と使い方</summary><ul><li>均衡：6・8隣接、同一資源3枚以上の連結、同一資源・同一数字の隣接を禁止。各資源に5・6・8・9のいずれかを最低1枚配置。11点以上の高産出交点が3象限以上にあり、非隣接4か所を確保。</li><li>均衡モードでは2:1港の両端について対応資源の点数合計が5以上になる配置を禁止。</li><li>最大16候補のうち、資源の平均産出力、低産出交点の密集、初期配置8か所の模擬選択、資源・数字の多様性、発展先を比較し、上位4候補からランダム採用。</li><li>協会通常方式：土地をランダムにし、A〜Rを角から反時計回りに配置。砂漠は飛ばす。</li><li>協会選択方式：土地と数字をランダムにし、6・8の隣接を禁止。</li><li>完全ランダム：土地・数字の個数のみ維持し、追加条件なし。</li><li>新版では港を印刷した海フレーム6枚が基本。基本配置は製品写真を参照した固定配置、シャッフルは6枚を単位として並べ替える。港だけを個別にシャッフルしない。協会通常方式で公式の可変配置を再現する場合は海フレームシャッフルを選ぶ。A〜Fは本アプリ独自の海枠識別記号（製品の接続番号とは異なる）。国内新版の実物との一致は未検証。必要ならカスタム設定で補正。</li><li>産出点は6/8=5、5/9=4、4/10=3、3/11=2、2/12=1。模擬初期配置は4人・蛇順・距離ルールの簡易モデルで、勝率や実戦戦略を保証しない。</li></ul></details></section></main><script>
 'use strict';
 const R=49, SQ=Math.sqrt(3), NS='http://www.w3.org/2000/svg';
 const res=[{k:'wood',name:'木材',short:'木',color:'#387c50',n:4},{k:'brick',name:'レンガ',short:'煉',color:'#ba694d',n:3},{k:'sheep',name:'羊毛',short:'羊',color:'#a0c968',n:4},{k:'wheat',name:'小麦',short:'麦',color:'#e2bf55',n:4},{k:'ore',name:'鉱石',short:'鉱',color:'#858e9c',n:3},{k:'desert',name:'砂漠',short:'砂',color:'#d6b98b',n:1}];
@@ -18,7 +18,21 @@ function independent(vs,need,start=0,chosen=[]){if(!need)return true;for(let i=s
 function metrics(t,n){const totals=Object.fromEntries(res.slice(0,5).map(r=>[r.k,0]));for(let i=0;i<t.length;i++)if(t[i]!=='desert')totals[t[i]]+=pip(n[i]);const high=[...verts.values()].filter(v=>v.tiles.reduce((s,i)=>s+pip(n[i]),0)>=11);const quadrants=new Set(high.map(v=>(v.x>=0?1:0)+(v.y>=0?2:0))).size;return {totals,high:high.length,quadrants,four:independent(high,4),resources:res.slice(0,5).every(r=>t.some((k,i)=>k===r.k&&pip(n[i])>=4))}}
 function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,numbers,shuffle,pip,red,terrainOK,redOK,independent,metrics){
   const resources=res.slice(0,5).map(r=>r.k), portTypes=['any','any','any','any',...resources];
-  const defaultLayout=defaultEdges.map((edge,i)=>({edge,type:portTypes[i]}));
+  // Sixth-edition sea frame model, clockwise from the upper frame.
+  // Port patterns transcribed from the 2025 product board and component photos.
+  // Frame names are app identifiers, not the manufacturer's connection numbers.
+  const frames=[
+    {id:'A',ports:[[0,'any'],[3,'wheat']]},
+    {id:'B',ports:[[2,'ore']]},
+    {id:'C',ports:[[0,'any'],[3,'sheep']]},
+    {id:'D',ports:[[2,'any']]},
+    {id:'E',ports:[[0,'any'],[3,'brick']]},
+    {id:'F',ports:[[2,'wood']]}
+  ];
+  function frameLayout(order){
+    return order.flatMap((f,i)=>f.ports.map(([offset,type])=>({edge:(4+5*i+offset)%30,type})));
+  }
+  const defaultLayout=frameLayout(frames);
   const allVertices=[...verts.values()];
   function validLayout(layout){
     if(!Array.isArray(layout)||layout.length!==9)return false;
@@ -38,12 +52,16 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
     return Math.max(...[e.a,e.b].map(v=>v.tiles.reduce((s,i)=>s+(t[i]===p.type?pip(n[i]):0),0)));
   }
   function portOK(t,n,layout){return layout.every(p=>portStrength(t,n,p)<=4);}
-  function choosePorts(t,n,mode,fixed){
-    if(fixed)return mode!=='balanced'||portOK(t,n,fixed)?fixed.map(p=>({...p})):null;
-    if(mode==='official')return defaultLayout.map(p=>({...p}));
+  function choosePorts(t,n,mode,fixed,portMode){
+    if(portMode==='custom'){
+      return fixed&& (mode!=='balanced'||portOK(t,n,fixed))?{layout:fixed.map(p=>({...p})),frameOrder:null}:null;
+    }
+    if(portMode==='fixed'){
+      return mode!=='balanced'||portOK(t,n,defaultLayout)?{layout:defaultLayout.map(p=>({...p})),frameOrder:frames.map(f=>f.id)}:null;
+    }
     for(let j=0;j<(mode==='balanced'?24:1);j++){
-      const types=shuffle(portTypes),layout=defaultEdges.map((edge,i)=>({edge,type:types[i]}));
-      if(mode!=='balanced'||portOK(t,n,layout))return layout;
+      const order=shuffle(frames),layout=frameLayout(order);
+      if(validLayout(layout)&&(mode!=='balanced'||portOK(t,n,layout)))return {layout,frameOrder:order.map(f=>f.id)};
     }
     return null;
   }
@@ -115,8 +133,8 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
     for(const i of officialOrder(corner))if(t[i]!=='desert')n[i]=officialNumbers[j++];
     return n;
   }
-  function generate(mode,fixed=null){
-    if(fixed&&!validLayout(fixed))return null;
+  function generate(mode,fixed=null,portMode=fixed?'custom':'fixed'){
+    if(!['fixed','shuffle','custom'].includes(portMode)||(portMode==='custom'&&!validLayout(fixed)))return null;
     const candidates=[], maxTries=30000,target=16;
     if(!['balanced','official','standard','free'].includes(mode))return null;
     for(let tries=1;tries<=maxTries;tries++){
@@ -128,11 +146,12 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
       if(mode==='balanced'&&!sameResourceNumberOK(t,n))continue;
       const m=metrics(t,n);
       if(mode==='balanced'&&(!m.resources||m.quadrants<3||!m.four))continue;
-      const layout=choosePorts(t,n,mode,fixed);
-      if(!layout)continue;
+      const portResult=choosePorts(t,n,mode,fixed,portMode);
+      if(!portResult)continue;
+      const {layout,frameOrder}=portResult;
       const evaluation=evaluate(t,n,m,layout);
       if(!evaluation)continue;
-      const board={t,n,m,layout,ports:layout.map(p=>p.type),mode,evaluation};
+      const board={t,n,m,layout,ports:layout.map(p=>p.type),mode,evaluation,frameOrder,portMode};
       if(mode!=='balanced')return board;
       candidates.push(board);
       if(candidates.length>=target)break;
@@ -143,12 +162,21 @@ function createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,
     board.evaluation.candidates=candidates.length;
     return board;
   }
-  return {generate,validLayout,defaultLayout,portTypes,portStrength,portOK,sameResourceNumberOK,officialTokens,officialOrder,corners};
+  return {generate,validLayout,defaultLayout,portTypes,portStrength,portOK,sameResourceNumberOK,officialTokens,officialOrder,corners,frames,frameLayout};
 }
 const engine=createBalanceEngine(res,cells,adj,verts,perimeter,defaultEdges,terrain,numbers,shuffle,pip,red,terrainOK,redOK,independent,metrics);
 function el(tag,attrs={},txt){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt!==undefined)e.textContent=txt;return e}
 function draw(b){const svg=document.querySelector('#board');svg.replaceChildren();svg.append(el('rect',{x:-263,y:-251,width:526,height:502,rx:13,fill:'#dbe9eb'}));for(let i=0;i<cells.length;i++){const c=cells[i],r=lookup[b.t[i]],n=b.n[i];svg.append(el('polygon',{points:c.v.map(k=>{const v=verts.get(k);return v.x+','+v.y}).join(' '),fill:r.color,stroke:'#f3efe2','stroke-width':2}));svg.append(el('text',{x:c.x,y:c.y-25,'font-size':12,'font-weight':700,'text-anchor':'middle',fill:['wood','brick','ore'].includes(r.k)?'#fff':'#27312a'},r.name));if(n){svg.append(el('circle',{cx:c.x,cy:c.y+7,r:22,fill:'#fff2d9',stroke:'#514937','stroke-width':1}));svg.append(el('text',{x:c.x,y:c.y+10,'font-size':25,'font-weight':800,'text-anchor':'middle',fill:red(n)?'#b6252b':'#252a28'},n));for(let k=0;k<pip(n);k++)svg.append(el('circle',{cx:c.x+(k-(pip(n)-1)/2)*5.5,cy:c.y+20,r:1.7,fill:red(n)?'#b6252b':'#514937'}))}else svg.append(el('text',{x:c.x,y:c.y+12,'text-anchor':'middle','font-size':13,fill:'#514937'},'盗賊'))}
 for(let i=0;i<9;i++){let e=perimeter[b.layout[i].edge],k=b.layout[i].type,mag=Math.hypot(e.x,e.y),x=e.x+e.x/mag*27,y=e.y+e.y/mag*27;for(const p of [e.a,e.b])svg.append(el('line',{x1:p.x,y1:p.y,x2:x,y2:y,stroke:'#54737a','stroke-width':1.5}));svg.append(el('rect',{x:x-19,y:y-14,width:38,height:28,rx:6,fill:k==='any'?'#f7f7ef':lookup[k].color,stroke:'#54737a','stroke-width':1}));const col=['wood','brick','ore'].includes(k)?'#fff':'#26332c';svg.append(el('text',{x,y:y-1,'text-anchor':'middle','font-size':10,'font-weight':700,fill:col},k==='any'?'自由':lookup[k].short));svg.append(el('text',{x,y:y+9,'text-anchor':'middle','font-size':11,'font-weight':700,fill:col},k==='any'?'3:1':'2:1'))}
+if(b.frameOrder){
+  for(let i=0;i<6;i++){
+    const edge=perimeter[(4+5*i)%30],prev=perimeter[(3+5*i)%30];
+    const v=[edge.a,edge.b].find(x=>x.k===prev.a.k||x.k===prev.b.k);
+    if(v){const mag=Math.hypot(v.x,v.y);svg.append(el('line',{x1:v.x,y1:v.y,x2:v.x+v.x/mag*52,y2:v.y+v.y/mag*52,stroke:'#7b9ba5','stroke-width':1,'stroke-dasharray':'4 3'}));}
+  }
+}
+const frameLabel=f=>f.ports.map(([,k])=>k==='any'?'3:1':lookup[k].name+'2:1').join('＋');
+document.querySelector('#frameOrder').textContent=b.frameOrder?'上側フレームから時計回り：'+b.frameOrder.map(id=>frameLabel(engine.frames.find(f=>f.id===id))).join(' → '):'実物の登録港を使用';
 const names={balanced:'均衡ランダム',official:'協会通常方式',standard:'協会選択方式',free:'完全ランダム'};document.querySelector('#status').textContent=names[b.mode]+' / '+(redOK(b.n)?'6・8隣接なし':'6・8隣接あり');document.querySelector('#stats').innerHTML=res.slice(0,5).map(r=>`<div><small>${r.name}</small><strong>${b.m.totals[r.k]}</strong><small>${(b.m.totals[r.k]/r.n).toFixed(1)}/枚</small></div>`).join('');document.querySelector('#quality').textContent=`高産出交点（11点以上）：${b.m.high}か所 / ${b.m.quadrants}象限 / 非隣接4か所：${b.m.four?'確保可能':'未確保'}`;const e=b.evaluation;document.querySelector('#evaluation').textContent=`模擬初期配置（4人・3試行）：最低産出 ${e.minPips}点 / 最大点差 ${e.gap}点 / 最少資源 ${e.minResources}種 / 最少数字 ${e.minNumbers}種 / 最少発展先 ${e.minExpansion}か所。${b.mode==='balanced'?' 候補 '+e.candidates+'件を比較。':''}`;}
 document.querySelector('#legend').innerHTML=res.map(r=>`<span><i class="swatch" style="background:${r.color}"></i>${r.name}</span>`).join('');
 const portKey='catan-generator-fixed-ports-v2';
@@ -169,16 +197,16 @@ function renderPortSettings(){
     for(let j=0;j<30;j++){const o=document.createElement('option');o.value=j;o.textContent='辺 '+(j+1);select.append(o);}
     select.value=p.edge;row.append(select);inputs.append(row);
   });
-  document.querySelector('#portStatus').textContent=fixed?'実物の海枠：登録済み（固定）':'未登録：仮の港配置を使用';
+  document.querySelector('#portStatus').textContent=fixed?'実物の海枠：登録済み':'未登録：初期値は新版基本配置';
 }
 document.querySelector('#savePorts').addEventListener('click',()=>{
   const layout=[...document.querySelectorAll('#portInputs select')].map(s=>({edge:Number(s.value),type:s.dataset.type}));
   const msg=document.querySelector('#portError');
   if(!engine.validLayout(layout)){msg.textContent='港の辺が重複しているか、港の端点を共有しています。9か所を確認してください。';return;}
-  fixed=layout;try{localStorage.setItem(portKey,JSON.stringify(fixed));msg.textContent='保存しました。';}catch(_){msg.textContent='今回のみ適用（端末への保存ができませんでした）。';}
+  fixed=layout;document.querySelector('#portMode').value='custom';try{localStorage.setItem(portKey,JSON.stringify(fixed));msg.textContent='保存しました。';}catch(_){msg.textContent='今回のみ適用（端末への保存ができませんでした）。';}
   renderPortSettings();refresh();
 });
-document.querySelector('#resetPorts').addEventListener('click',()=>{fixed=null;try{localStorage.removeItem(portKey);}catch(_){}document.querySelector('#portError').textContent='仮配置に戻しました。';renderPortSettings();refresh();});
-function refresh(){const mode=document.querySelector('#mode').value;const b=engine.generate(mode,fixed);if(b)draw(b);else document.querySelector('#status').textContent='条件を満たす盤面が見つかりませんでした。再生成してください（前の盤面を保持）。'}
-document.querySelector('#generate').addEventListener('click',refresh);document.querySelector('#mode').addEventListener('change',refresh);renderPortSettings();refresh();
+document.querySelector('#resetPorts').addEventListener('click',()=>{fixed=null;try{localStorage.removeItem(portKey);}catch(_){}document.querySelector('#portMode').value='fixed';document.querySelector('#portError').textContent='新版の基本配置に戻しました。';renderPortSettings();refresh();});
+function refresh(){const mode=document.querySelector('#mode').value;const portMode=document.querySelector('#portMode').value;if(portMode==='custom'&&!fixed){document.querySelector('#portSettings').open=true;document.querySelector('#portError').textContent='実物の港を先に登録してください。';return;}const b=engine.generate(mode,fixed,portMode);if(b)draw(b);else document.querySelector('#status').textContent='条件を満たす盤面が見つかりませんでした。再生成してください（前の盤面を保持）。'}
+document.querySelector('#generate').addEventListener('click',refresh);document.querySelector('#mode').addEventListener('change',refresh);document.querySelector('#portMode').addEventListener('change',refresh);renderPortSettings();refresh();
 </script><script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) { navigator.serviceWorker.register("./sw.js").catch(console.error); }</script></body></html>
